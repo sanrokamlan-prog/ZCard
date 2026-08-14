@@ -337,7 +337,8 @@ class SecurityHardeningV11290Test extends TestCase
 
         // 构造 OkPay 回调:status=success + data[status]=1 + 按 key 排序 md5(token) 大写签名
         // (与真实 form 提交一致传嵌套 data,驱动侧会展开为 data[xxx] 扁平键参与签名)
-        $usdt = round($order->amount / ($rate * 100), 8);
+        // exchange_rate 口径为「1 法币 = N 币」:分→元后乘汇率。
+        $usdt = round(($order->amount / 100) * (float) $rate, 8);
         $data = ['amount' => (string) $usdt, 'order_id' => 'OK-EXT-1', 'status' => '1', 'unique_id' => $order->order_no];
         $flat = ['id' => 'M1', 'status' => 'success'];
         foreach ($data as $k => $v) {
