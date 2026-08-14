@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\SupplySource;
 use App\Supply\SupplyScheduleService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -142,13 +143,21 @@ class SupplyScheduleServiceTest extends TestCase
     public function test_in_window_inside_and_outside(): void
     {
         $service = app(SupplyScheduleService::class);
-        $now = now()->format('H:i');
+        $timezone = (string) config('app.timezone');
 
-        $this->assertTrue($service->inWindow([['start' => '00:00', 'end' => '23:59']]));
-        $this->assertFalse($service->inWindow([['start' => '00:00', 'end' => '00:01']]));
-        // 跨天窗口(23:00-01:00):除非当前正好在 23:00-24:00 或 00:00-01:00,否则为 false
-        $cross = $service->inWindow([['start' => '23:00', 'end' => '01:00']]);
-        $hour = (int) now()->format('H');
-        $this->assertSame($hour >= 23 || $hour <= 1, $cross);
+        try {
+            $this->travelTo(CarbonImmutable::parse('2026-08-14 12:00:00', $timezone));
+            $this->assertTrue($service->inWindow([['start' => '00:00', 'end' => '23:59']]));
+            $this->assertFalse($service->inWindow([['start' => '00:00', 'end' => '00:01']]));
+            $this->assertFalse($service->inWindow([['start' => '23:00', 'end' => '01:00']]));
+
+            $this->travelTo(CarbonImmutable::parse('2026-08-15 01:00:00', $timezone));
+            $this->assertTrue($service->inWindow([['start' => '23:00', 'end' => '01:00']]));
+
+            $this->travelTo(CarbonImmutable::parse('2026-08-15 01:01:00', $timezone));
+            $this->assertFalse($service->inWindow([['start' => '23:00', 'end' => '01:00']]));
+        } finally {
+            $this->travelBack();
+        }
     }
 }
